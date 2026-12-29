@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "포챔스 DB 한국어 도우미 (비공식)",
+  "short_name": "포챔스 DB 한국어",
+  "version": "1.0.1",
+  "description": "champs.pokedb.tokyo의 포켓몬, 기술, 특성, 도구 이름을 한국어로 보여주고 한국어 검색을 지원하는 비공식 확장 프로그램입니다.",
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "48": "icons/48.png" }
+  },
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["https://champs.pokedb.tokyo/*"],
+      "js": ["dict/names.js", "dict/forms.js", "dict/ui.js", "translator.js", "content.js", "search.js"],
+      "css": ["search.css"],
+      "run_at": "document_start"
+    }
+  ]
+}
