@@ -102,7 +102,7 @@
       });
       return parts.every(Boolean) ? `${UI[m[1]]} 채용률: ${parts.join(', ')}` : null;
     }],
-    [/^(.+): ([\d.]+%)$/, (m) => wrap(m[1], (ko) => `${ko}: ${m[2]}`)],
+    [/^(.+): ([\d.]+%?)(?:（([\d,]+)件）)?$/, (m) => wrap(m[1], (ko) => `${ko}: ${m[2]}${m[3] ? ` (${m[3]}건)` : ''}`)],
     [/^(.+参戦！)$/, (m) => {
       const intro = m[1].match(/^(.+?)(など)?が参戦！$/);
       const names = intro && list(intro[1], /や|、/, ', ');

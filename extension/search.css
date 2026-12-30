@@ -7,3 +7,7 @@
 .kdb-suggest > div.is-active { background: #e8f0fe; }
 .kdb-suggest small { color: #666; }
 .kdb-hidden { display: none !important; }
+/* 글자가 그림에 들어 있는 배너는 아래에 뜻을 적어 둠 */
+.kdb-on a:has(> img[src*="/banner_article_search"])::after {
+  content: "상위 구축 기사 모음"; display: block; margin-top: 2px; font-size: .875rem; font-weight: 600;
+}

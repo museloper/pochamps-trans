@@ -141,7 +141,7 @@ try {
   }
   if (suite === 'sv') {
     const SV = 'https://sv.pokedb.tokyo';
-    const paths = { home: '/', list: '/pokemon/list?rule=0', show: '/pokemon/show/0149-00?rule=0', article: '/article/search?rule=0', trainer: '/trainer/list', speed: '/speed' };
+    const paths = { home: '/', list: '/pokemon/list?rule=0', show: '/pokemon/show/0149-00?rule=0', article: '/article/search?rule=0', trainer: '/trainer/list', speed: '/speed', chart: '/pokemon/chart' };
     const tabs = Object.fromEntries(await Promise.all(Object.entries(paths).map(async ([name, path], i) => { await sleep(i * 300); return [name, await tab(SV + path)]; })));
     for (const [name, t] of Object.entries(tabs)) {
       const left = await t.run(LEFT);
@@ -149,7 +149,28 @@ try {
       await t.call('Page.bringToFront');
       await t.shot(`sv-${name}`);
     }
-    const { home, list, article, trainer } = tabs;
+    const { home, list, article, trainer, chart, show } = tabs;
+    // 그래프를 그릴 때 확장이 돌려준 글자를 모음
+    const watch = `window.drawn = []; document.addEventListener('kdb-answer', (e) => drawn.push(e.detail)); document.dispatchEvent(new CustomEvent('kdb-changed'))`;
+    await show.call('Page.bringToFront');
+    await show.run(watch);
+    check('원그래프 글자', await show.until(`drawn.includes('멀티스케일')`), await show.run('drawn.slice(0, 20)'));
+    await chart.call('Page.bringToFront');
+    await chart.run(watch);
+    // 첫 번째 선의 가운데 점을 가리킴. 광고가 그래프를 덮을 때가 있어 이벤트를 그래프에 직접 보냄
+    await chart.run(`(() => { const c = document.querySelector('canvas'); const r = c.getBoundingClientRect(); const d = Chart.getChart(c).getDatasetMeta(0).data; const p = d[Math.floor(d.length / 2)]; c.dispatchEvent(new MouseEvent('mousemove', { clientX: r.x + p.x, clientY: r.y + p.y, bubbles: true })); })()`);
+    await sleep(500);
+    const tips = await chart.run('drawn');
+    check('추이 그래프 말풍선', tips.length > 0 && tips.every((x) => /^[가-힣].*: \d+$/.test(x)), tips);
+    await chart.shot('sv-chart');
+    const caption = `getComputedStyle(document.querySelector('a:has(> img[src*="banner_article_search"])'), '::after').content`;
+    check('배너 설명', (await home.run(caption)).includes('상위 구축 기사 모음'), await home.run(caption));
+    const popup = await tab(`chrome-extension://${id}/popup.html`);
+    await popup.run(`document.getElementById('enabled').click()`);
+    check('끄면 그래프도 원문', await chart.until(`(() => { let a; const f = (e) => { a = e.detail; }; document.addEventListener('kdb-answer', f); document.dispatchEvent(new CustomEvent('kdb-ask', { detail: 'カイリュー' })); document.removeEventListener('kdb-answer', f); return a === 'カイリュー'; })()`));
+    check('끄면 배너 설명도 사라짐', await home.until(`${caption} === 'none'`), await home.run(caption));
+    await popup.run(`document.getElementById('enabled').click()`);
+    check('다시 켜면 배너 설명 표시', await home.until(`${caption} !== 'none'`));
     const type = (t, field, value) => t.run(`(() => { const i = document.querySelector('${field}'); i.focus(); i.value = ${JSON.stringify(value)}; i.dispatchEvent(new InputEvent('input', { bubbles: true })); return [...i.parentNode.querySelectorAll('.kdb-suggest span')].map(e => e.textContent); })()`);
     const enter = (t, field) => t.run(`document.querySelector('${field}').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`);
     const value = (field) => article.run(`document.querySelector('${field}').value`);

@@ -103,6 +103,7 @@
   }
 
   function start() {
+    document.documentElement.classList.add('kdb-on'); // 그림 배너의 설명은 search.css에서 표시
     observer.observe(document.documentElement, {
       childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRIBUTES,
     });
@@ -112,6 +113,7 @@
 
   function stop() {
     observer.disconnect();
+    document.documentElement.classList.remove('kdb-on');
     for (const [node, { original, shown }] of records) if (node.data === shown) node.data = original;
     for (const [element, attrs] of attrRecords) {
       for (const [name, { original, shown }] of attrs) {
@@ -129,7 +131,14 @@
     globalThis.KDB.enabled = settings.enabled;
     stop();
     if (settings.enabled) start();
+    document.dispatchEvent(new CustomEvent('kdb-changed'));
   }
+
+  // 그래프 글자(canvas.js)의 번역 요청에 답함
+  document.addEventListener('kdb-ask', ({ detail }) => {
+    const result = settings.enabled && typeof detail === 'string' ? translate(detail) : null;
+    document.dispatchEvent(new CustomEvent('kdb-answer', { detail: result ? compose(result, detail) : detail }));
+  });
 
   chrome.storage.sync.get(DEFAULTS).then(apply, () => apply({ ...DEFAULTS }));
   chrome.storage.onChanged.addListener((changes, area) => {
