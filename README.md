@@ -28,11 +28,18 @@
 
 ## 설치
 
-> 크롬 웹 스토어 등록은 심사 중입니다. 그 전에는 아래 방법으로 설치할 수 있습니다.
+**[크롬 웹 스토어에서 설치하기](https://chromewebstore.google.com/detail/dbcjppnmfebeidccmpfggmplkkaplckh)**
+
+스토어 페이지에서 **Chrome에 추가**를 누른 뒤 [배틀 데이터베이스 챔피언스](https://champs.pokedb.tokyo/)에 접속하면 자동으로 번역됩니다.
+
+<details>
+<summary><b>ZIP 파일로 직접 설치하기</b></summary>
 
 1. [최신 릴리스](https://github.com/museloper/pochamps-trans/releases/latest)에서 `pochamps-trans-x.x.x.zip`을 내려받아 압축을 풉니다.
 2. 크롬에서 `chrome://extensions`를 열고 오른쪽 위 **개발자 모드**를 켭니다.
 3. **압축해제된 확장 프로그램을 로드합니다**를 눌러 압축을 푼 폴더를 선택합니다.
+
+</details>
 
 설정은 브라우저 오른쪽 위의 확장 프로그램 아이콘을 누르면 바꿀 수 있습니다.
 
