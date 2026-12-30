@@ -4,8 +4,10 @@
   const NAMES = globalThis.KDB_NAMES;
   const HANGUL = /[ㄱ-ㅎㅏ-ㅣ가-힣]/;
   const ITEM_FIELDS = '.item-autocomplete, input[x-model="itemKeyword"]';
-  const FIELDS = `.pokemon-autocomplete, .terastal-autocomplete, input[x-model="pokemonKeyword"], ${ITEM_FIELDS}`;
-  const LIST_FILTER = '#pokemon-filter-input';
+  const TYPE_FIELDS = '.terastal-autocomplete, .tera-autocomplete';
+  const FORM_FIELD = 'form[action="/pokemon/list"] input[name="name"]'; // 자동완성 없이 폼으로만 검색하는 입력창
+  const FIELDS = `.pokemon-autocomplete, input[x-model="pokemonKeyword"], ${TYPE_FIELDS}, ${FORM_FIELD}, ${ITEM_FIELDS}`;
+  const LIST_FILTER = '#pokemon-filter-input, form[action="#"] input[name="pokemon"]';
   const MAX = 12;
   // 자모로 풀어서 비교하면 "갸라"를 치는 도중의 "걀"도 "갸라도스"와 맞음
   const JAMO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
@@ -33,7 +35,7 @@
     return [...entries].map(([ko, ja]) => ({ ko, ja, key: decompose(ko) }));
   }
 
-  const kindOf = (input) => (input.matches(ITEM_FIELDS) ? 'item' : input.matches('.terastal-autocomplete') ? 'type' : 'pokemon');
+  const kindOf = (input) => (input.matches(ITEM_FIELDS) ? 'item' : input.matches(TYPE_FIELDS) ? 'type' : 'pokemon');
 
   function search(input) {
     const kind = kindOf(input);
@@ -91,6 +93,7 @@
     const { input } = state;
     close();
     input.value = entry.ja;
+    if (input.matches(FORM_FIELD)) return input.form.requestSubmit();
     input.dispatchEvent(new Event('input', { bubbles: true }));
     let tries = 0;
     const timer = setInterval(() => {
@@ -102,7 +105,7 @@
 
   // 랭킹 페이지의 필터는 목록에 보이는 한국어 이름으로 직접 거름
   function filterList(event) {
-    const cards = document.querySelectorAll('[data-pokemon-item]');
+    const cards = document.querySelectorAll('[data-pokemon-item], [data-pokemon-name][data-category]');
     const korean = globalThis.KDB.enabled && HANGUL.test(event.target.value);
     const query = korean ? decompose(event.target.value) : '';
     if (korean) {
@@ -110,7 +113,7 @@
       window.dispatchEvent(new CustomEvent('filter-pokemon', { detail: '' })); // 사이트 쪽 필터는 비워 둠
     }
     for (const card of cards) {
-      const name = card.querySelector('.pokemon-name')?.textContent ?? '';
+      const name = card.querySelector('.pokemon-name, .pokemon-ranking-name')?.textContent ?? '';
       card.classList.toggle('kdb-hidden', korean && !decompose(name).includes(query));
     }
   }
@@ -129,6 +132,8 @@
   }, true);
 
   document.addEventListener('keydown', (event) => {
+    // 필터 입력창의 엔터는 한글로 폼을 전송해 목록을 비우므로 막음
+    if (event.key === 'Enter' && event.target.matches?.(LIST_FILTER) && globalThis.KDB.enabled && HANGUL.test(event.target.value)) return event.preventDefault();
     if (!state || event.target !== state.input) return;
     const { matches, active } = state;
     if (event.key === 'ArrowDown') highlight((active + 1) % matches.length);

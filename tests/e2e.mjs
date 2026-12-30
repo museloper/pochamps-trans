@@ -1,5 +1,5 @@
-// 실제 크롬(임시 프로필)에 확장을 설치하고 사이트에서 확인합니다. 사용법: node tests/e2e.mjs [pages|search|settings] [스크린샷 폴더]
-// 세 묶음은 서로 독립이라 동시에 실행할 수 있습니다.
+// 실제 크롬(임시 프로필)에 확장을 설치하고 사이트에서 확인합니다. 사용법: node tests/e2e.mjs [pages|search|settings|sv] [스크린샷 폴더]
+// 네 묶음은 서로 독립이라 동시에 실행할 수 있습니다.
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -52,7 +52,7 @@ async function tab(path) {
     return result.value;
   };
   const until = async (expression) => { for (let i = 0; i < 60; i++) { if (await run(expression)) return true; await sleep(150); } return false; };
-  const open = async (to) => { await call('Page.navigate', { url: to.startsWith('chrome') ? to : SITE + to }); await sleep(300); await until('document.readyState !== "loading"'); await sleep(1500); };
+  const open = async (to) => { await call('Page.navigate', { url: /^(chrome|https)/.test(to) ? to : SITE + to }); await sleep(300); await until('document.readyState !== "loading"'); await sleep(1500); };
   const shot = async (name) => { const { data } = await call('Page.captureScreenshot', { format: 'png' }); await writeFile(join(shots, `${name}.png`), Buffer.from(data, 'base64')); };
   await call('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await open(path);
@@ -61,7 +61,7 @@ async function tab(path) {
 // 화면에 남은 일본어(사용자 이름, 기사 제목 영역 제외)
 const LEFT = `(() => { const out = new Set(); const w = document.createTreeWalker(document.body, 4);
   while (w.nextNode()) { const p = w.currentNode.parentElement, t = w.currentNode.data.replace(/\\s+/g, ' ').trim();
-    if (/[ぁ-ヿ一-龥]/.test(t) && !p.closest('script,style,dl.is-sr-only,.trainer-name,.trainer-card-name,.article-card-trainer,.card-footer,ul.is-sr-only,.kdb-suggest')) out.add(t.slice(0, 90)); }
+    if (/[ぁ-ヿ一-龥]/.test(t) && !p.closest('script,style,dl.is-sr-only,.trainer-name,.trainer-card-name,.article-card-trainer,.card-header-title .media-content,ins.adsbygoogle,.google-auto-placed,[id^=google],.card-footer,ul.is-sr-only,.kdb-suggest')) out.add(t.slice(0, 90)); }
   return [...out]; })()`;
 try {
   const { id } = await send('Extensions.loadUnpacked', { path: resolve('extension') });
@@ -126,6 +126,7 @@ try {
     check('기술 이름', (await text(show, '.pokemon-trend__move-name')) === '지진', await text(show, '.pokemon-trend__move-name'));
     await show.run(`document.querySelector('.pokemon-trend__move-name').dispatchEvent(new MouseEvent('mouseenter'))`);
     check('기술 팝업', await show.until(`[...document.querySelectorAll('.move-detail-balloon__name')].some(e => e.textContent === '지진')`));
+    check('바로가기 링크', (await popup.run(`[...document.querySelectorAll('nav a')].map(a => a.href).join()`)) === 'https://champs.pokedb.tokyo/,https://sv.pokedb.tokyo/');
     await popup.call('Page.bringToFront');
     await popup.shot('popup');
     await click('showOriginal');
@@ -137,6 +138,42 @@ try {
     await click('enabled');
     await click('showOriginal');
     check('다시 켜기', await title('한카리아스'), await text(show, 'h1.title'));
+  }
+  if (suite === 'sv') {
+    const SV = 'https://sv.pokedb.tokyo';
+    const paths = { home: '/', list: '/pokemon/list?rule=0', show: '/pokemon/show/0149-00?rule=0', article: '/article/search?rule=0', trainer: '/trainer/list', speed: '/speed' };
+    const tabs = Object.fromEntries(await Promise.all(Object.entries(paths).map(async ([name, path], i) => { await sleep(i * 300); return [name, await tab(SV + path)]; })));
+    for (const [name, t] of Object.entries(tabs)) {
+      const left = await t.run(LEFT);
+      console.log(`\n[${name}] ${await t.run('document.title')}\n  남은 일본어 ${left.length}: ${left.slice(0, 40).join(' | ')}`);
+      await t.call('Page.bringToFront');
+      await t.shot(`sv-${name}`);
+    }
+    const { home, list, article, trainer } = tabs;
+    const type = (t, field, value) => t.run(`(() => { const i = document.querySelector('${field}'); i.focus(); i.value = ${JSON.stringify(value)}; i.dispatchEvent(new InputEvent('input', { bubbles: true })); return [...i.parentNode.querySelectorAll('.kdb-suggest span')].map(e => e.textContent); })()`);
+    const enter = (t, field) => t.run(`document.querySelector('${field}').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`);
+    const value = (field) => article.run(`document.querySelector('${field}').value`);
+    const names = await trainer.run(`[...document.querySelectorAll('td.trainer-name')].filter(e => /[ぁ-ヿ]/.test(e.textContent)).length`);
+    check('트레이너 이름 유지', names > 0, names);
+    const P = '.pokemon-autocomplete', T = '.tera-autocomplete', I = '.item-autocomplete';
+    for (const [field, query, ja] of [[P, '망나', 'カイリュー'], [T, '강철', 'はがね'], [I, '구애스', 'こだわりスカーフ']]) {
+      await type(article, field, query);
+      await enter(article, field);
+      check(`기사 검색 ${query}`, await article.until(`document.querySelector('${field}').value === '${ja}' && !document.querySelector('.autocomplete-items')`), await value(field));
+    }
+    const visible = `[...document.querySelectorAll('[data-pokemon-name][data-category]')].filter(e => e.offsetParent).map(e => e.querySelector('.pokemon-ranking-name').textContent.trim())`;
+    const L = 'form[action="#"] input[name="pokemon"]';
+    const all = (await list.run(visible)).length;
+    await type(list, L, '버드');
+    const filtered = await list.run(visible);
+    check('랭킹 필터', filtered.length > 0 && filtered.length < all && filtered.every((n) => n.includes('버드')), filtered);
+    await type(list, L, '');
+    check('필터 해제', (await list.run(visible)).length === all);
+    const H = 'form[action="/pokemon/list"] input[name="name"]';
+    await type(home, H, '망나');
+    await enter(home, H);
+    check('홈 검색', await home.until(`location.pathname.startsWith('/pokemon/') && document.body?.textContent.includes('망나뇽')`), await home.run('location.href'));
+    console.log(await home.run('decodeURI(location.href)'));
   }
   check('확장 오류 없음', errors.length === 0, errors);
 } finally {

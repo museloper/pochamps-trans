@@ -8,11 +8,12 @@
     'script', 'style', 'noscript', 'textarea', 'code', 'pre', '[contenteditable="true"]', '.kdb-suggest',
     '.trainer-name', '.trainer-card-name', '.article-card-trainer', '[data-trainer-name]',
     '.article-card .card-footer', 'a[data-url]', '[data-title]', '.pokemon-articles ul.is-sr-only a',
-    'footer.card-footer > a[target="_blank"]',
+    'footer.card-footer > a[target="_blank"]', '.card-header-title .media-content',
+    'ins.adsbygoogle', '.google-auto-placed', '[id^="google"]', // 광고
   ].join(',');
   const POKEMON = [
     'a[href*="/pokemon/show/"]', '.pokemon-name', '[data-pokemon-name]', '.pokemon-basis-card__names',
-    '.pokemon-floating-bar__name', '.pokemon-show-search__nav-label', '.ac-item:has(.poke-icon-96)',
+    '.pokemon-floating-bar__name', '.pokemon-show-search__nav-label', '.ac-item:has(.poke-icon-96)', '.ac-item:has(.i-p)',
   ].join(',');
 
   const records = new Map(); // 노드 → { original, shown }. 끌 때 원문으로 되돌리는 데 사용
