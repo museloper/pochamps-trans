@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="extension/icons/128.png" width="112" alt="포챔스 DB 한국어 도우미 아이콘">
+<img src="extension/icons/128.png" width="112" alt="포케디비 번역기 아이콘">
 
-# 포챔스 DB 한국어 도우미
+# 포케디비 번역기
 
 **일본어로만 제공되는 포켓몬 배틀 데이터베이스([챔피언스](https://champs.pokedb.tokyo/), [스칼렛·바이올렛](https://sv.pokedb.tokyo/))를 한국어로 보여주는 비공식 크롬 확장 프로그램**
 

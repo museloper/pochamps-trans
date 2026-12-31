@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "포챔스 DB 한국어 도우미 (비공식)",
-  "short_name": "포챔스 DB 한국어",
+  "name": "포케디비 번역기 (비공식)",
+  "short_name": "포케디비 번역기",
   "version": "1.2.0",
   "description": "포켓몬 배틀 데이터베이스(챔피언스, 스칼렛·바이올렛)의 포켓몬, 기술, 특성, 도구 이름을 한국어로 보여주고 한국어 검색을 지원하는 비공식 확장 프로그램입니다.",
   "minimum_chrome_version": "111",
