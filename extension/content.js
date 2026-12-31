@@ -1,8 +1,8 @@
 // 화면의 텍스트를 한국어로 바꾸고, 사이트가 나중에 그리는 내용도 따라가며 번역합니다.
 (() => {
-  const { translate, translateTitle, clean, JAPANESE } = globalThis.KDB;
-  const DEFAULTS = { enabled: true, showOriginal: false };
-  const ATTRIBUTES = ['placeholder', 'title', 'aria-label', 'alt'];
+  const { translate, translateTitle, clean, JAPANESE, title } = globalThis.KDB;
+  const DEFAULTS = { enabled: true, showOriginal: false, machine: true };
+  const ATTRIBUTES = ['placeholder', 'title', 'aria-label', 'alt', 'data-tooltip'];
   // 사용자가 지은 이름과 기사 제목은 우연히 사전과 겹쳐도 건드리지 않음
   const SKIP = [
     'script', 'style', 'noscript', 'textarea', 'code', 'pre', '[contenteditable="true"]', '.kdb-suggest',
@@ -20,6 +20,14 @@
   const attrRecords = new Map(); // 요소 → Map(속성 → { original, shown })
   let settings = { ...DEFAULTS };
   let titleRecord = null;
+
+  // 구축 기사 제목. 사용자가 쓴 글이라 일반 번역(SKIP)에서는 빼고, 카드의 파티를 참고해 따로 번역합니다.
+  const ARTICLE_TITLE = 'footer.card-footer > a[target="_blank"] > span, a[data-url] > [data-link-title]';
+  const TEAM = 'i.poke-icon-96[title], i.i-p[title], [data-pokemon-name]';
+  const articles = new Map(); // 제목 요소 → { original, shown, hint }
+  const machine = new Map(); // 내장 번역 결과: 문구 → 한국어 (실패하면 null)
+  let translator; // undefined: 아직 안 만듦, null: 쓸 수 없음
+  let articleTimer = 0;
 
   const compose = (result, original) => (
     settings.showOriginal && result.isName ? `${result.ko} (${clean(original)})` : result.ko
@@ -87,6 +95,65 @@
     document.title = shown;
   }
 
+  const originalName = (element) => (element.localName === 'i'
+    ? attrRecords.get(element)?.get('title')?.original ?? element.getAttribute('title')
+    : records.get(element.firstChild)?.original ?? element.textContent)?.trim();
+
+  function translateArticle(element) {
+    const known = articles.get(element);
+    const original = known && element.textContent === known.shown ? known.original : element.textContent;
+    if (!JAPANESE.test(original)) return;
+    const card = element.closest('article, .card');
+    const team = card ? [...card.querySelectorAll(TEAM)].map(originalName).filter(Boolean) : [];
+    const prepared = title.prepare(clean(original), team);
+    if (prepared.korean) return;
+    const wanted = title.pending(prepared).filter((phrase) => title.phrase(phrase) === null && !machine.has(phrase));
+    if (wanted.length && settings.machine) requestMachine(wanted);
+    const shown = title.render(prepared, (phrase) => title.phrase(phrase) ?? machine.get(phrase) ?? null);
+    const link = element.closest('a');
+    if (!known) articles.set(element, { original, shown, hint: link.getAttribute('title') });
+    else Object.assign(known, { original, shown });
+    if (element.textContent !== shown) element.textContent = shown;
+    if (link.getAttribute('title') !== clean(original)) link.setAttribute('title', clean(original)); // 마우스를 올리면 원문 표시
+  }
+
+  function scheduleArticles() {
+    clearTimeout(articleTimer);
+    articleTimer = setTimeout(() => { if (settings.enabled) document.querySelectorAll(ARTICLE_TITLE).forEach(translateArticle); }, 30);
+  }
+
+  // 사전에 없는 문구는 크롬 내장 번역(기기 안에서 동작)에 맡김. 번역 모델을 처음 받을 때는 사용자의 조작이 필요함
+  async function requestMachine(phrases) {
+    for (const phrase of phrases) machine.set(phrase, null);
+    if (translator === undefined) translator = createTranslator();
+    const engine = await translator;
+    if (!engine) return;
+    for (const phrase of phrases) {
+      try {
+        const result = (await engine.translate(phrase)).trim();
+        const kept = (text) => (text.match(/(?<![A-Za-z])P\d+/gi) ?? []).map((p) => p.toUpperCase()).sort().join();
+        if (result && !JAPANESE.test(result) && kept(result) === kept(phrase)) machine.set(phrase, result);
+      } catch { /* 번역 실패: 원문 유지 */ }
+    }
+    scheduleArticles();
+  }
+
+  async function createTranslator() {
+    try {
+      if (!('Translator' in globalThis)) return null;
+      const pair = { sourceLanguage: 'ja', targetLanguage: 'ko' };
+      const state = await globalThis.Translator.availability(pair);
+      if (state === 'unavailable') return null;
+      if (state !== 'available' && !navigator.userActivation?.isActive) {
+        await new Promise((resolve) => {
+          const done = () => { for (const type of ['pointerdown', 'keydown']) document.removeEventListener(type, done, true); resolve(); };
+          for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, done, true);
+        });
+      }
+      return await globalThis.Translator.create(pair);
+    } catch { return null; }
+  }
+
   const observer = new MutationObserver((mutations) => {
     for (const mutation of mutations) {
       if (mutation.type === 'childList') mutation.addedNodes.forEach(translateTree);
@@ -94,12 +161,14 @@
       else translateAttribute(mutation.target, mutation.attributeName);
     }
     updateTitle();
+    scheduleArticles();
     if (records.size > 20000) prune();
   });
 
   function prune() {
     for (const node of records.keys()) if (!node.isConnected) records.delete(node);
     for (const element of attrRecords.keys()) if (!element.isConnected) attrRecords.delete(element);
+    for (const element of articles.keys()) if (!element.isConnected) articles.delete(element);
   }
 
   function start() {
@@ -109,6 +178,7 @@
     });
     translateTree(document.documentElement);
     updateTitle();
+    scheduleArticles();
   }
 
   function stop() {
@@ -120,6 +190,13 @@
         if (element.getAttribute(name) === shown) element.setAttribute(name, original);
       }
     }
+    clearTimeout(articleTimer);
+    for (const [element, { original, shown, hint }] of articles) {
+      if (element.textContent === shown) element.textContent = original;
+      const link = element.closest('a');
+      if (hint === null) link?.removeAttribute('title'); else link?.setAttribute('title', hint);
+    }
+    articles.clear();
     if (titleRecord && document.title === titleRecord.shown) document.title = titleRecord.original;
     records.clear();
     attrRecords.clear();
@@ -135,6 +212,23 @@
   }
 
   // 그래프 글자(canvas.js)의 번역 요청에 답함
+  // 기사를 열 때 그 카드의 파티를 기억해 둠. 블로그에서 본문을 번역할 때 줄임말을 푸는 데 씀
+  const remember = async (event) => {
+    const link = event.target.closest?.('footer.card-footer > a[target="_blank"], a[data-url]');
+    if (!link) return;
+    let key;
+    try { const url = new URL(link.dataset.url || link.href); key = url.origin + url.pathname; } catch { return; }
+    const card = link.closest('article, .card');
+    const team = card ? [...card.querySelectorAll(TEAM)].map(originalName).filter(Boolean) : [];
+    try {
+      const { kdbArticles } = await chrome.storage.local.get({ kdbArticles: {} });
+      kdbArticles[key] = { team, at: Date.now() };
+      const recent = Object.entries(kdbArticles).sort((a, b) => b[1].at - a[1].at).slice(0, 60);
+      await chrome.storage.local.set({ kdbArticles: Object.fromEntries(recent) });
+    } catch { /* 저장하지 못해도 기사 열기는 그대로 */ }
+  };
+  for (const type of ['click', 'auxclick']) document.addEventListener(type, remember, true);
+
   document.addEventListener('kdb-ask', ({ detail }) => {
     const result = settings.enabled && typeof detail === 'string' ? translate(detail) : null;
     document.dispatchEvent(new CustomEvent('kdb-answer', { detail: result ? compose(result, detail) : detail }));

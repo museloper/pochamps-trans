@@ -3,6 +3,7 @@
   const NAMES = globalThis.KDB_NAMES;
   const FORMS = globalThis.KDB_FORMS;
   const UI = globalThis.KDB_UI;
+  const DESCRIPTIONS = { ...globalThis.KDB_OFFICIAL, ...globalThis.KDB_ABILITY_TEXT };
   const own = (obj, key) => (Object.hasOwn(obj, key) ? obj[key] : null);
   const JAPANESE = /[ぁ-ヿ一-龥]/;
   const clean = (s) => s.replace(/\s+/g, ' ').trim();
@@ -127,6 +128,8 @@
     if (!text || text.length > 200 || !JAPANESE.test(text)) return null;
     const ui = own(UI, text);
     if (ui) return { ko: ui, isName: false };
+    const description = own(DESCRIPTIONS, text.replace(/\s/g, ''));
+    if (description) return { ko: description, isName: false };
     const proper = name(text, preferPokemon);
     if (proper) return { ko: proper, isName: true };
     const built = pattern(text);

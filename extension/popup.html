@@ -10,6 +10,10 @@
     label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
     input { width: 18px; height: 18px; margin: 0; flex: none; }
     small { display: block; opacity: .7; }
+    section { margin-top: 8px; padding-top: 10px; border-top: 1px solid rgb(128 128 128 / 30%); }
+    button { width: 100%; margin: 6px 0 2px; padding: 8px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    #status { margin: 4px 0 0; min-height: 1em; }
     nav { margin-top: 8px; padding-top: 10px; border-top: 1px solid rgb(128 128 128 / 30%); }
     h2 { margin: 0 0 2px; font-size: 12px; font-weight: 600; opacity: .7; }
     nav a { display: flex; justify-content: space-between; margin: 0 -8px; padding: 6px 8px; border-radius: 6px; color: inherit; text-decoration: none; }
@@ -22,6 +26,13 @@
   <h1>포챔스 DB 한국어 도우미</h1>
   <label><span>한국어 번역</span><input type="checkbox" id="enabled"></label>
   <label><span>일본어 함께 표시<small>한카리아스 (ガブリアス)</small></span><input type="checkbox" id="showOriginal"></label>
+  <label><span>새 기사 제목 자동 번역<small>크롬 내장 번역 사용, 처음 한 번 번역 모델을 받습니다</small></span><input type="checkbox" id="machine"></label>
+  <section>
+    <h2>구축 기사 본문</h2>
+    <label><span>블로그에서 자동 번역<small>하테나 블로그, note, 포케솔. 켜면 이 사이트들의 접근 권한을 요청합니다</small></span><input type="checkbox" id="blogs"></label>
+    <button id="translatePage" type="button">지금 이 페이지 번역</button>
+    <p id="status" role="status"></p>
+  </section>
   <nav>
     <h2>번역되는 사이트</h2>
     <a href="https://champs.pokedb.tokyo/" target="_blank" rel="noopener">포켓몬 챔피언스</a>
