@@ -215,6 +215,20 @@ try {
     }
     check('하테나: 열면 자동 번역', left >= 0 && left <= 6, left);
     await auto.shot('real-hatena');
+    for (const [name, at] of [['real-hatena-body', 0.3], ['real-hatena-body2', 0.5]]) { // 글이 많은 본문 부분
+      await auto.run(`window.scrollTo(0, document.querySelector('.entry-content').getBoundingClientRect().top + scrollY + document.querySelector('.entry-content').offsetHeight * ${at}); 0`);
+      await sleep(800);
+      await auto.shot(name);
+    }
+    // 같은 자리의 원문 (스토어용 전후 비교 그림에 씀)
+    await auto.run(`window.scrollTo(0, document.querySelector('.entry-content').getBoundingClientRect().top + scrollY + document.querySelector('.entry-content').offsetHeight * 0.3); 0`);
+    for (const type of ['mousePressed', 'mouseReleased']) await auto.call('Input.dispatchMouseEvent', { type, x: 1168, y: 763, button: 'left', clickCount: 1 });
+    await sleep(800);
+    await auto.shot('real-hatena-body-ja');
+    check('안내 막대: 원문 보기', (await auto.run(KANA('.entry-content'))) > 50);
+    for (const type of ['mousePressed', 'mouseReleased']) await auto.call('Input.dispatchMouseEvent', { type, x: 1168, y: 763, button: 'left', clickCount: 1 });
+    await sleep(800);
+    check('안내 막대: 번역 보기', (await auto.run(KANA('.entry-content'))) <= 6);
     // 2) 팝업 단추로 번역 (자동 번역 대상이 아닌 글: 포켓몬 이름이 적은 페이지)
     const note = await tab(process.env.KDB_NOTE ?? 'https://note.com/pokemons2/n/n0486fb758a66');
     await note.call('Page.bringToFront');
